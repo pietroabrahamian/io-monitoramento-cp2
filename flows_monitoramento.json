@@ -1,0 +1,555 @@
+[
+    {
+        "id": "mqtt-in-temp-v3",
+        "type": "mqtt in",
+        "z": "7522dff4d153073e",
+        "name": "Temp In",
+        "topic": "maquina1/temperatura",
+        "qos": "2",
+        "datatype": "auto",
+        "broker": "mqtt-broker-v3",
+        "inputs": 0,
+        "x": 230,
+        "y": 740,
+        "wires": [
+            [
+                "gauge-temp-v3",
+                "chart-sensors-v3",
+                "db-prep-temp-v3",
+                "logic-alert-temp"
+            ]
+        ]
+    },
+    {
+        "id": "mqtt-in-hum-v3",
+        "type": "mqtt in",
+        "z": "7522dff4d153073e",
+        "name": "Hum In",
+        "topic": "maquina1/umidade",
+        "qos": "2",
+        "datatype": "auto",
+        "broker": "mqtt-broker-v3",
+        "inputs": 0,
+        "x": 230,
+        "y": 820,
+        "wires": [
+            [
+                "gauge-hum-v3",
+                "chart-sensors-v3",
+                "db-prep-hum-v3"
+            ]
+        ]
+    },
+    {
+        "id": "logic-alert-temp",
+        "type": "switch",
+        "z": "7522dff4d153073e",
+        "name": "Filtro Crítico (>50°C)",
+        "property": "payload",
+        "propertyType": "msg",
+        "rules": [
+            {
+                "t": "gt",
+                "v": "50",
+                "vt": "num"
+            }
+        ],
+        "checkall": "true",
+        "repair": false,
+        "outputs": 1,
+        "x": 500,
+        "y": 640,
+        "wires": [
+            [
+                "ui-alert-toast",
+                "db-prep-alert"
+            ]
+        ]
+    },
+    {
+        "id": "inject-weather-v3",
+        "type": "inject",
+        "z": "7522dff4d153073e",
+        "name": "Auto-Update Clima",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "600",
+        "crontab": "",
+        "once": true,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 270,
+        "y": 960,
+        "wires": [
+            [
+                "config-weather-v3"
+            ]
+        ]
+    },
+    {
+        "id": "config-weather-v3",
+        "type": "change",
+        "z": "7522dff4d153073e",
+        "name": "⚙️ CONFIG: API KEY",
+        "rules": [
+            {
+                "t": "set",
+                "p": "api_key",
+                "pt": "msg",
+                "to": "c4bdc2ac4629bffc15a99c99d1a3650e",
+                "tot": "str"
+            },
+            {
+                "t": "set",
+                "p": "city",
+                "pt": "msg",
+                "to": "Sao Paulo",
+                "tot": "str"
+            },
+            {
+                "t": "set",
+                "p": "url",
+                "pt": "msg",
+                "to": "https://api.openweathermap.org/data/2.5/weather?q=Sao Paulo&appid=c4bdc2ac4629bffc15a99c99d1a3650e&units=metric",
+                "tot": "str"
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 510,
+        "y": 960,
+        "wires": [
+            [
+                "http-weather-v3"
+            ]
+        ]
+    },
+    {
+        "id": "http-weather-v3",
+        "type": "http request",
+        "z": "7522dff4d153073e",
+        "name": "API OpenWeather",
+        "method": "GET",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "https://api.openweathermap.org/data/2.5/weather?q=Sao Paulo&appid=c4bdc2ac4629bffc15a99c99d1a3650e&units=metric",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 740,
+        "y": 960,
+        "wires": [
+            [
+                "logic-weather-check"
+            ]
+        ]
+    },
+    {
+        "id": "logic-weather-check",
+        "type": "switch",
+        "z": "7522dff4d153073e",
+        "name": "Check Status",
+        "property": "statusCode",
+        "propertyType": "msg",
+        "rules": [
+            {
+                "t": "eq",
+                "v": "200",
+                "vt": "num"
+            },
+            {
+                "t": "else"
+            }
+        ],
+        "checkall": "true",
+        "repair": false,
+        "outputs": 2,
+        "x": 940,
+        "y": 960,
+        "wires": [
+            [
+                "ui-weather-display",
+                "db-prep-weather-v3"
+            ],
+            [
+                "ui-weather-error"
+            ]
+        ]
+    },
+    {
+        "id": "db-prep-temp-v3",
+        "type": "function",
+        "z": "7522dff4d153073e",
+        "name": "SQL Temp",
+        "func": "msg.topic = \"INSERT INTO sensor_data (sensor_type, value, unit) VALUES ('temperatura', \" + msg.payload + \", 'C')\";\nreturn msg;",
+        "outputs": 1,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 740,
+        "y": 720,
+        "wires": [
+            [
+                "mysql-node-v3"
+            ]
+        ]
+    },
+    {
+        "id": "db-prep-hum-v3",
+        "type": "function",
+        "z": "7522dff4d153073e",
+        "name": "SQL Hum",
+        "func": "msg.topic = \"INSERT INTO sensor_data (sensor_type, value, unit) VALUES ('umidade', \" + msg.payload + \", '%')\";\nreturn msg;",
+        "outputs": 1,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 740,
+        "y": 820,
+        "wires": [
+            [
+                "mysql-node-v3"
+            ]
+        ]
+    },
+    {
+        "id": "db-prep-alert",
+        "type": "function",
+        "z": "7522dff4d153073e",
+        "name": "SQL Alert Log",
+        "func": "msg.topic = \"INSERT INTO alert_logs (alert_type, message, value) VALUES ('CRITICAL_TEMP', 'Temperatura acima do limite!', \" + msg.payload + \")\";\nreturn msg;",
+        "outputs": 1,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 740,
+        "y": 760,
+        "wires": [
+            [
+                "mysql-node-v3"
+            ]
+        ]
+    },
+    {
+        "id": "db-prep-weather-v3",
+        "type": "function",
+        "z": "7522dff4d153073e",
+        "name": "SQL Weather",
+        "func": "var p = msg.payload;\nmsg.topic = \"INSERT INTO weather_data (city, country, description, temperature, humidity, pressure, wind_speed) VALUES ('\" + p.name + \"', '\" + p.sys.country + \"', '\" + p.weather[0].description + \"', \" + p.main.temp + \", \" + p.main.humidity + \", \" + p.main.pressure + \", \" + p.wind.speed + \")\";\nreturn msg;",
+        "outputs": 1,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1160,
+        "y": 880,
+        "wires": [
+            [
+                "mysql-node-v3"
+            ]
+        ]
+    },
+    {
+        "id": "mqtt-in-dist",
+        "type": "mqtt in",
+        "z": "7522dff4d153073e",
+        "name": "Dist In",
+        "topic": "maquina1/distancia",
+        "qos": "2",
+        "datatype": "auto",
+        "broker": "mqtt-broker-v3",
+        "inputs": 0,
+        "x": 430,
+        "y": 1120,
+        "wires": [
+            [
+                "gauge-dist",
+                "db-prep-dist"
+            ]
+        ]
+    },
+    {
+        "id": "db-prep-dist",
+        "type": "function",
+        "z": "7522dff4d153073e",
+        "name": "SQL Dist",
+        "func": "msg.topic = \"INSERT INTO sensor_data (sensor_type, value, unit) VALUES ('distancia', \" + msg.payload + \", 'cm')\";\nreturn msg;",
+        "outputs": 1,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 980,
+        "y": 1120,
+        "wires": [
+            [
+                "mysql-node-v3"
+            ]
+        ]
+    },
+    {
+        "id": "ui-weather-display",
+        "type": "ui_text",
+        "z": "7522dff4d153073e",
+        "group": "group-weather-pro",
+        "order": 1,
+        "width": 0,
+        "height": 0,
+        "name": "Display Clima",
+        "label": "🌍 Clima Externo",
+        "format": "<b>{{msg.payload.name}}</b>: {{msg.payload.weather[0].description}} | 🌡️ {{msg.payload.main.temp}}°C",
+        "layout": "row-spread",
+        "x": 1160,
+        "y": 940,
+        "wires": []
+    },
+    {
+        "id": "gauge-temp-v3",
+        "type": "ui_gauge",
+        "z": "7522dff4d153073e",
+        "name": "Temp Gauge",
+        "group": "group-realtime",
+        "order": 1,
+        "width": 0,
+        "height": 0,
+        "gtype": "gage",
+        "title": "Temperatura Atual",
+        "label": "°C",
+        "format": "{{value}}",
+        "min": 0,
+        "max": "100",
+        "colors": [
+            "#00b500",
+            "#e6e600",
+            "#ca3838"
+        ],
+        "seg1": "40",
+        "seg2": "70",
+        "x": 480,
+        "y": 700,
+        "wires": []
+    },
+    {
+        "id": "gauge-hum-v3",
+        "type": "ui_gauge",
+        "z": "7522dff4d153073e",
+        "name": "Hum Gauge",
+        "group": "group-realtime",
+        "order": 2,
+        "width": 0,
+        "height": 0,
+        "gtype": "gage",
+        "title": "Umidade Atual",
+        "label": "%",
+        "format": "{{value}}",
+        "min": 0,
+        "max": "100",
+        "colors": [
+            "#00b500",
+            "#e6e600",
+            "#ca3838"
+        ],
+        "seg1": "30",
+        "seg2": "80",
+        "x": 480,
+        "y": 820,
+        "wires": []
+    },
+    {
+        "id": "gauge-dist",
+        "type": "ui_gauge",
+        "z": "7522dff4d153073e",
+        "name": "Dist Gauge",
+        "group": "group-realtime",
+        "order": 3,
+        "width": 0,
+        "height": 0,
+        "gtype": "gage",
+        "title": "Distância Atual",
+        "label": "cm",
+        "format": "{{value}}",
+        "min": 0,
+        "max": "400",
+        "colors": [
+            "#00b500",
+            "#e6e600",
+            "#ca3838"
+        ],
+        "seg1": "50",
+        "seg2": "200",
+        "x": 750,
+        "y": 1120,
+        "wires": []
+    },
+    {
+        "id": "chart-sensors-v3",
+        "type": "ui_chart",
+        "z": "7522dff4d153073e",
+        "name": "Histórico Sensores",
+        "group": "group-history",
+        "order": 1,
+        "width": 0,
+        "height": 0,
+        "label": "Histórico de Monitoramento",
+        "chartType": "line",
+        "legend": "true",
+        "xformat": "HH:mm:ss",
+        "interpolate": "linear",
+        "nodata": "",
+        "dot": false,
+        "ymin": "",
+        "ymax": "",
+        "removeOlder": 1,
+        "removeOlderPoints": "",
+        "removeOlderUnit": "3600",
+        "cutout": 0,
+        "useOneColor": false,
+        "useUTC": false,
+        "colors": [
+            "#1f77b4",
+            "#aec7e8",
+            "#ff7f0e",
+            "#2ca02c",
+            "#98df8a",
+            "#d62728",
+            "#ff9896",
+            "#9467bd",
+            "#c5b0d5"
+        ],
+        "outputs": 1,
+        "useDifferentColor": false,
+        "className": "",
+        "x": 500,
+        "y": 760,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "ui-alert-toast",
+        "type": "ui_toast",
+        "z": "7522dff4d153073e",
+        "position": "top right",
+        "displayTime": "5",
+        "highlight": "red",
+        "outputs": 0,
+        "name": "Alerta Visual",
+        "x": 740,
+        "y": 660,
+        "wires": []
+    },
+    {
+        "id": "ui-weather-error",
+        "type": "ui_toast",
+        "z": "7522dff4d153073e",
+        "position": "top right",
+        "displayTime": "10",
+        "highlight": "yellow",
+        "outputs": 0,
+        "name": "Erro API",
+        "x": 1140,
+        "y": 1000,
+        "wires": []
+    },
+    {
+        "id": "mysql-node-v3",
+        "type": "mysql",
+        "z": "7522dff4d153073e",
+        "mydb": "6df315ff3393a2aa",
+        "name": "MySQL DB",
+        "x": 1380,
+        "y": 800,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "mqtt-broker-v3",
+        "type": "mqtt-broker",
+        "name": "HiveMQ Public Broker",
+        "broker": "broker.hivemq.com",
+        "port": "1883",
+        "tls": "",
+        "clientid": "",
+        "autoConnect": true,
+        "keepalive": "60",
+        "birthTopic": "",
+        "closeTopic": "",
+        "willTopic": ""
+    },
+    {
+        "id": "group-weather-pro",
+        "type": "ui_group",
+        "name": "☁️ Clima Externo",
+        "tab": "tab-pro",
+        "order": 3,
+        "disp": true,
+        "width": "6",
+        "collapse": false
+    },
+    {
+        "id": "group-realtime",
+        "type": "ui_group",
+        "name": "⏱️ Tempo Real",
+        "tab": "tab-pro",
+        "order": 1,
+        "disp": true,
+        "width": "6",
+        "collapse": false
+    },
+    {
+        "id": "group-history",
+        "type": "ui_group",
+        "name": "📈 Histórico",
+        "tab": "tab-pro",
+        "order": 2,
+        "disp": true,
+        "width": "12",
+        "collapse": false
+    },
+    {
+        "id": "6df315ff3393a2aa",
+        "type": "MySQLdatabase",
+        "name": "",
+        "host": "127.0.0.1",
+        "port": "3306",
+        "db": "iot_monitoramento",
+        "tz": "",
+        "charset": "UTF8"
+    },
+    {
+        "id": "tab-pro",
+        "type": "ui_tab",
+        "name": "Monitoramento PRO",
+        "icon": "dashboard",
+        "order": 1
+    },
+    {
+        "id": "5c8f25c4f467d8ec",
+        "type": "global-config",
+        "env": [],
+        "modules": {
+            "node-red-dashboard": "3.6.6",
+            "node-red-node-mysql": "3.0.0"
+        }
+    }
+]
